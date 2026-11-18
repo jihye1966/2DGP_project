@@ -158,6 +158,7 @@ class Player:
                 self.y = self.ground_y
                 self.velocity_y = 0.0
                 self.on_ground = True
+                self.state = PlayerState.IDLE
 
         self.x = max(min_x, self.x)
         if max_x is not None:

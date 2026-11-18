@@ -267,10 +267,10 @@ class Stage1(StageBase):
         if self.player.on_ground and on_rock and self.player.y >= self.rock.top - 1:
             self.player.ground_y = self.rock.top
         elif self.player.on_ground and not on_rock:
-            self.player.on_ground = False
             self.player.ground_y = self.ground_y
         else:
-            self.player.ground_y = self.ground_y
+            if not on_rock:
+                self.player.ground_y = self.ground_y
 
     def _resolve_rock_collision(self, previous_y):
         if self.part != self.PART_ACTION or self.rock is None:
