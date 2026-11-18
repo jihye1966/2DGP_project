@@ -76,6 +76,9 @@ class Title:
     def update(self):
         dt = 1.0 / 60.0
         if self.state == self.APPEARANCE:
+            if not self.overlay_frames:
+                self._finish_appearance()
+                return
             self.intro_time += dt
             if self.overlay_frames:
                 self.overlay_time += dt
