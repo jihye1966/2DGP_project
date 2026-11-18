@@ -74,6 +74,17 @@ class Rock:
             self.WIDTH,
             self.HEIGHT,
         )
+        draw_rectangle(
+            self.left,
+            self.bottom,
+            self.right,
+            self.top,
+            255,
+            0,
+            0,
+            255,
+            False,
+        )
 
     def contains_x(self, x, half_width=26):
         return self.left - half_width < x < self.right + half_width
@@ -136,6 +147,17 @@ class Bush:
     def draw(self):
         if not self.animating:
             self.static_image.draw(self.x, self.ground_y + self.HEIGHT / 2, self.WIDTH, self.HEIGHT)
+            draw_rectangle(
+                self.x - self.WIDTH / 2,
+                self.ground_y,
+                self.x + self.WIDTH / 2,
+                self.ground_y + self.HEIGHT,
+                255,
+                0,
+                0,
+                255,
+                False,
+            )
             return
         column = self.frame % self.COLUMNS
         row = self.frame // self.COLUMNS
@@ -351,6 +373,20 @@ class FlowerPlatform(Platform):
         if self.active:
             self.time += dt
 
+    def draw(self):
+        super().draw()
+        draw_rectangle(
+            self.left,
+            self.top - 45,
+            self.right,
+            self.top,
+            255,
+            0,
+            0,
+            255,
+            False,
+        )
+
     def reset(self):
         self.time = 0.0
         self.active = False
@@ -362,7 +398,7 @@ class MushroomPlatform(Platform):
     ROWS = 2
 
     def __init__(self, image, center_x, top):
-        super().__init__(center_x - 75, center_x + 75, top, image, 150, 80, center_x)
+        super().__init__(center_x - 75, center_x + 75, top, image, 220, 140, center_x)
         self.frame = 0
         self.frame_time = 0.0
         self.bouncing = False
@@ -409,6 +445,7 @@ class MushroomPlatform(Platform):
         right = round((column + 1) * self.image.w / self.COLUMNS)
         top = self.image.h - round(row * self.image.h / self.ROWS)
         bottom = self.image.h - round((row + 1) * self.image.h / self.ROWS)
+        visual_bottom = self.top - 100
         self.image.clip_composite_draw(
             left,
             bottom,
@@ -417,9 +454,20 @@ class MushroomPlatform(Platform):
             0,
             "",
             self.center_x,
-            self.top - self.height / 2,
+            visual_bottom + self.height / 2,
             self.width,
             self.height,
+        )
+        draw_rectangle(
+            self.left,
+            self.top - 80,
+            self.right,
+            self.top,
+            255,
+            0,
+            0,
+            255,
+            False,
         )
 
 
@@ -453,6 +501,17 @@ class ObstaclePlatform(Platform):
             self.bottom + self.height / 2,
             self.width,
             self.height,
+        )
+        draw_rectangle(
+            self.left,
+            self.bottom,
+            self.right,
+            self.top,
+            255,
+            0,
+            0,
+            255,
+            False,
         )
 
 

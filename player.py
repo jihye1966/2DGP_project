@@ -5,7 +5,7 @@ from enum import Enum
 
 from pico2d import SDLK_a, SDLK_d, SDLK_e, SDLK_LEFT, SDLK_RIGHT, SDLK_SPACE
 from pico2d import SDLK_LCTRL, SDLK_LSHIFT, SDLK_RCTRL, SDLK_RSHIFT
-from pico2d import load_image
+from pico2d import draw_rectangle, load_image
 
 
 class PlayerState(Enum):
@@ -68,6 +68,7 @@ class Player:
         self.frame_time = 0.0
         self.on_ground = True
         self.interaction_requested = False
+        self.jump_key_pressed = False
         self.image = load_image(os.path.join(os.path.dirname(__file__), sheet_name))
         self.sheet_width, self.sheet_height = self.image.w, self.image.h
         self.draw_height = 142
@@ -87,7 +88,9 @@ class Player:
 
     def handle_key_down(self, key):
         if key == SDLK_SPACE:
-            self.jump()
+            if not self.jump_key_pressed:
+                self.jump_key_pressed = True
+                self.jump()
         elif key == SDLK_LCTRL or key == SDLK_RCTRL:
             if self.on_ground:
                 self.state = PlayerState.SLIDE
@@ -95,6 +98,8 @@ class Player:
             self.interaction_requested = self.interaction_requested or key == SDLK_e
 
     def handle_key_up(self, key):
+        if key == SDLK_SPACE:
+            self.jump_key_pressed = False
         if key in (SDLK_LCTRL, SDLK_RCTRL) and self.state == PlayerState.SLIDE:
             self.state = PlayerState.SLIDE_RELEASE
             self.frame = 6
@@ -195,3 +200,5 @@ class Player:
             self.draw_width,
             self.draw_height,
         )
+        left, bottom, right, top = self.collision_box
+        draw_rectangle(left, bottom, right, top, 0, 255, 0, 255, False)
