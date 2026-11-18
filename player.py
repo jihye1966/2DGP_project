@@ -4,7 +4,7 @@ import os
 from enum import Enum
 
 from pico2d import SDLK_a, SDLK_d, SDLK_e, SDLK_LEFT, SDLK_RIGHT, SDLK_SPACE
-from pico2d import SDLK_LCTRL, SDLK_LSHIFT, SDLK_RCTRL, SDLK_RSHIFT, SDLK_s
+from pico2d import SDLK_LCTRL, SDLK_LSHIFT, SDLK_RCTRL, SDLK_RSHIFT
 from pico2d import load_image
 
 
@@ -88,8 +88,6 @@ class Player:
     def handle_key_down(self, key):
         if key == SDLK_SPACE:
             self.jump()
-        elif key == SDLK_s:
-            self.state = PlayerState.CROUCH
         elif key == SDLK_LCTRL or key == SDLK_RCTRL:
             if self.on_ground:
                 self.state = PlayerState.SLIDE
@@ -97,8 +95,6 @@ class Player:
             self.interaction_requested = self.interaction_requested or key == SDLK_e
 
     def handle_key_up(self, key):
-        if key == SDLK_s and self.state == PlayerState.CROUCH:
-            self.state = PlayerState.IDLE
         if key in (SDLK_LCTRL, SDLK_RCTRL) and self.state == PlayerState.SLIDE:
             self.state = PlayerState.SLIDE_RELEASE
             self.frame = 6

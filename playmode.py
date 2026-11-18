@@ -660,7 +660,11 @@ class Stage2(StageBase):
         ):
             self.images[name] = load_image(os.path.join(root, name))
         self.e_icon = self.images["e_icon_no_yellow_no_sword.png"]
-        self.player = Player(80, self.ground_y)
+        self.player = Player(
+            80,
+            self.ground_y,
+            sheet_name="character_dark_matched_8x5_200px.png",
+        )
         self.beast = None
         self._enter_section(self.S21_FLOWER)
 
