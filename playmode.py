@@ -404,7 +404,6 @@ class MushroomPlatform(Platform):
         self.frame_time = 0.0
         self.bouncing = False
         self.active = False
-        self.used = False
 
     def update(self, dt):
         if not self.bouncing:
@@ -420,14 +419,13 @@ class MushroomPlatform(Platform):
         if not self.active or self.bouncing:
             return False
         self.active = False
-        self.used = True
         self.bouncing = True
         self.frame = 4
         self.frame_time = 0.0
         return True
 
     def activate(self):
-        if not self.active and not self.bouncing and not self.used:
+        if not self.active and not self.bouncing:
             self.active = True
             return True
         return False
@@ -437,7 +435,6 @@ class MushroomPlatform(Platform):
         self.frame_time = 0.0
         self.bouncing = False
         self.active = False
-        self.used = False
 
     def draw(self):
         column = self.frame % self.COLUMNS
@@ -770,13 +767,13 @@ class Stage2(StageBase):
             elif self.beast.state in ("dormant", "dead"):
                 self.beast.state = "chasing"
                 self.beast.frame = 0
-            self.vine = HangingVine(
-                self.images["long_hanging_vines.png"],
-                480 if section == self.S22_CHASE_START else 380,
-                self.ground_y,
-            )
-            self.obstacles = self._chase_obstacles(section)
             if section == self.S22_CHASE_CONTINUE:
+                self.vine = HangingVine(
+                    self.images["long_hanging_vines.png"],
+                    380,
+                    self.ground_y,
+                )
+                self.obstacles = self._chase_obstacles(section)
                 self.barrier = VineBarrier(
                     self.images["vine_barrier_original.png"],
                     self.images["vine_cut_4x2_640px.png"],
@@ -904,7 +901,11 @@ class Stage2(StageBase):
             return
         if isinstance(target, FlowerPlatform):
             target.activate()
-        elif target.activate():
+        elif (
+            self.player.on_ground
+            and target.supports(self.player.x)
+            and target.activate()
+        ):
             target.bounce()
             self.player.on_ground = False
             self.player.ground_y = target.top
