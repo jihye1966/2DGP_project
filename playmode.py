@@ -264,13 +264,14 @@ class Stage1(StageBase):
             self.player.ground_y = self.ground_y
             return
         on_rock = self.rock.contains_x(self.player.x)
-        if self.player.on_ground and on_rock and self.player.y >= self.rock.top - 1:
-            self.player.ground_y = self.rock.top
-        elif self.player.on_ground and not on_rock:
-            self.player.ground_y = self.ground_y
-        else:
-            if not on_rock:
-                self.player.ground_y = self.ground_y
+        if on_rock:
+            if self.player.on_ground:
+                self.player.ground_y = self.rock.top
+            return
+        self.player.ground_y = self.ground_y
+        if self.player.on_ground:
+            self.player.on_ground = False
+            self.player.velocity_y = 0.0
 
     def _resolve_rock_collision(self, previous_y):
         if self.part != self.PART_ACTION or self.rock is None:
