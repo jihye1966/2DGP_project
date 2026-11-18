@@ -244,7 +244,7 @@ class Stage1(StageBase):
         on_rock = self.rock.contains_x(self.player.x)
         if self.player.on_ground and on_rock and self.player.y >= self.rock.top - 1:
             self.player.ground_y = self.rock.top
-        elif self.player.on_ground and self.player.y > self.ground_y:
+        elif self.player.on_ground and not on_rock:
             self.player.on_ground = False
             self.player.ground_y = self.ground_y
         else:
@@ -362,11 +362,12 @@ class MushroomPlatform(Platform):
     ROWS = 2
 
     def __init__(self, image, center_x, top):
-        super().__init__(center_x - 75, center_x + 75, top, image, 170, 100, center_x)
+        super().__init__(center_x - 75, center_x + 75, top, image, 150, 80, center_x)
         self.frame = 0
         self.frame_time = 0.0
         self.bouncing = False
         self.active = False
+        self.used = False
 
     def update(self, dt):
         if not self.bouncing:
@@ -382,13 +383,14 @@ class MushroomPlatform(Platform):
         if not self.active or self.bouncing:
             return False
         self.active = False
+        self.used = True
         self.bouncing = True
         self.frame = 4
         self.frame_time = 0.0
         return True
 
     def activate(self):
-        if not self.active and not self.bouncing:
+        if not self.active and not self.bouncing and not self.used:
             self.active = True
             return True
         return False
@@ -398,6 +400,7 @@ class MushroomPlatform(Platform):
         self.frame_time = 0.0
         self.bouncing = False
         self.active = False
+        self.used = False
 
     def draw(self):
         column = self.frame % self.COLUMNS
@@ -844,7 +847,7 @@ class Stage2(StageBase):
         elif target.activate():
             target.bounce()
             self.player.on_ground = False
-            self.player.ground_y = -10000
+            self.player.ground_y = target.top
             self.player.velocity_y = 900.0
             self.player.state = PlayerState.JUMP
 
@@ -860,11 +863,18 @@ class Stage2(StageBase):
         previous_y = self.player.y
         gap = self._in_gap(self.player.x)
         support = None
-        if self.player.on_ground and not gap:
+        if not gap:
             for platform in platforms:
                 if isinstance(platform, FlowerPlatform) and not platform.opened:
                     continue
-                if platform.supports(self.player.x) and self.player.y >= platform.top - 1:
+                if (
+                    platform.supports(self.player.x)
+                    and self.player.y >= platform.top - 1
+                    and (
+                        not self.player.on_ground
+                        or previous_y >= platform.top - 1
+                    )
+                ):
                     support = platform
                     break
         if gap and support is None:
@@ -873,6 +883,12 @@ class Stage2(StageBase):
             self.player.ground_y = -10000
         else:
             self.player.ground_y = support.top if support is not None else self.ground_y
+            if (
+                self.player.on_ground
+                and support is None
+                and self.player.y != self.ground_y
+            ):
+                self.player.on_ground = False
         self.player.update(dt, self.held_keys, min_x=35, max_x=1270)
         for platform in platforms:
             if isinstance(platform, FlowerPlatform) and not platform.opened:
