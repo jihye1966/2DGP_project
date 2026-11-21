@@ -705,6 +705,7 @@ class Stage2(StageBase):
         self.retry_requested = False
         self.interaction_requested = False
         self.section_transitioned = False
+        self.beast_chase_grace = 0.0
 
     def init(self):
         root = os.path.dirname(__file__)
@@ -793,6 +794,8 @@ class Stage2(StageBase):
             self._reset_player(start_x)
             if self.beast is not None and self.beast.state == "chasing":
                 self.beast.x = -80 if section == self.S22_CHASE_CONTINUE else 140
+            if section in (self.S22_CHASE_START, self.S22_CHASE_CONTINUE):
+                self.beast_chase_grace = 1.8 if section == self.S22_CHASE_CONTINUE else 0.0
         self.held_keys.clear()
 
     def _background_for(self, section):
@@ -872,6 +875,8 @@ class Stage2(StageBase):
             self.barrier.update(dt)
         if self.beast is not None:
             self.beast.update(dt, self.player.x)
+        if self.beast_chase_grace > 0.0:
+            self.beast_chase_grace -= dt
         platforms = self._active_platforms()
         self._update_player_world(dt, platforms)
         if self.beast is not None and self.beast.state == "dormant" and self.player.x >= 300:
@@ -879,6 +884,8 @@ class Stage2(StageBase):
         if (
             self.beast is not None
             and self.beast.state == "chasing"
+            and self.section == self.S22_CHASE_CONTINUE
+            and self.beast_chase_grace <= 0.0
             and abs(self.beast.x - self.player.x) < 55
         ):
             self.beast.attack()
