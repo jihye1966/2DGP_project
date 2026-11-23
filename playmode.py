@@ -602,14 +602,38 @@ class HangingVine:
         self.image = image
         self.x = x
         self.ground_y = ground_y
-        self.width = 120
-        self.height = 180
+        self.width = 300
+        self.height = 450
+        self.collision_width = 220
+        self.collision_bottom = ground_y
+        self.collision_top = ground_y + 430
+        self.left = x - self.collision_width / 2
+        self.right = x + self.collision_width / 2
 
     def blocks(self, player):
-        return abs(player.x - self.x) < 25 and player.on_ground and player.state != PlayerState.SLIDE
+        box_left, box_bottom, box_right, box_top = player.collision_box
+        overlaps_x = box_right > self.left and box_left < self.right
+        overlaps_y = box_top > self.collision_bottom and box_bottom < self.collision_top
+        return overlaps_x and overlaps_y and player.on_ground and player.state != PlayerState.SLIDE
 
     def draw(self):
-        self.image.draw(self.x, self.ground_y + self.height / 2 + 70, self.width, self.height)
+        self.image.draw(
+            self.x,
+            self.ground_y + 205,
+            self.width,
+            self.height,
+        )
+        draw_rectangle(
+            self.left,
+            self.collision_bottom,
+            self.right,
+            self.collision_top,
+            255,
+            0,
+            0,
+            255,
+            False,
+        )
 
 
 class VineBarrier:
@@ -916,7 +940,7 @@ class Stage2(StageBase):
             self.beast.attack()
             self.caught = True
         if self.vine is not None and self.vine.blocks(self.player):
-            self.player.x = self.vine.x - 55
+            self.player.x = self.vine.x - self.vine.collision_width / 2 - 26
         if self.barrier is not None and self.barrier.blocks(self.player.x):
             self.player.x = self.barrier.x - 95
         self._advance_section_if_needed()
