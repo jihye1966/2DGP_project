@@ -1000,7 +1000,25 @@ class Stage2(StageBase):
                     self.player.x = platform.right + 26
 
     def _advance_section_if_needed(self):
-        if self.section_transitioned or self.player.collision_box[2] < game_framework.SCREEN_WIDTH:
+        if self.section_transitioned:
+            return
+        left, _, _, _ = self.player.collision_box
+        if left <= 35:
+            previous_section = {
+                self.S21_FLOWER: None,
+                self.S21_MUSHROOM: self.S21_FLOWER,
+                self.S22_CHASE_START: self.S21_MUSHROOM,
+                self.S22_CHASE_CONTINUE: self.S22_CHASE_START,
+                self.S22_MUSHROOM_GAP: self.S22_CHASE_CONTINUE,
+                self.S22_FLOWER_GAP: self.S22_MUSHROOM_GAP,
+            }.get(self.section)
+            if previous_section is not None:
+                self.section_transitioned = True
+                self._enter_section(previous_section)
+                self._reset_player(1240)
+                self.held_keys.clear()
+            return
+        if self.player.collision_box[2] < game_framework.SCREEN_WIDTH:
             return
         self.section_transitioned = True
         next_section = {
