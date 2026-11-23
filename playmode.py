@@ -243,8 +243,7 @@ class Stage1(StageBase):
             self.interaction_requested = False
         previous_y = self.player.y
         self._prepare_support_surface()
-        if not self.bush.animating:
-            self.player.update(1.0 / 60.0, self.held_keys, min_x=35, max_x=1270)
+        self.player.update(1.0 / 60.0, self.held_keys, min_x=35, max_x=1270)
         self._resolve_rock_collision(previous_y)
         if (
             self.part == self.PART_MOVEMENT
@@ -324,8 +323,7 @@ class Stage1(StageBase):
             self.bush.draw()
             if self.bush.can_interact(self.player.x) and not self.bush.animating:
                 self.e_icon.draw(self.bush.x, 350, 42, 42)
-        if self.bush is None or (not self.bush.animating and not self.bush.hidden):
-            self.player.draw()
+        self.player.draw()
         if self.part == self.PART_MOVEMENT:
             self.movement_ui.draw(1100, 535, 260, 310)
         else:
@@ -600,7 +598,7 @@ class HangingVine:
         self.height = 180
 
     def blocks(self, player):
-        return abs(player.x - self.x) < 70 and player.on_ground and player.state != PlayerState.SLIDE
+        return abs(player.x - self.x) < 25 and player.on_ground and player.state != PlayerState.SLIDE
 
     def draw(self):
         self.image.draw(self.x, self.ground_y + self.height / 2 + 70, self.width, self.height)
@@ -757,7 +755,7 @@ class Stage2(StageBase):
             game_framework.SCREEN_HEIGHT - self.background.h * self.background_scale
         ) / 2
 
-    def _enter_section(self, section, reset_player=True):
+    def _enter_section(self, section, reset_player=True, preserve_beast_gap=None):
         self.section = section
         self.section_transitioned = False
         self.flower = None
@@ -805,7 +803,10 @@ class Stage2(StageBase):
             start_x = 220 if section == self.S22_CHASE_CONTINUE else 80
             self._reset_player(start_x)
             if self.beast is not None and self.beast.state == "chasing":
-                self.beast.x = -80 if section == self.S22_CHASE_CONTINUE else 140
+                if section == self.S22_CHASE_CONTINUE and preserve_beast_gap is not None:
+                    self.beast.x = start_x - preserve_beast_gap
+                else:
+                    self.beast.x = -80 if section == self.S22_CHASE_CONTINUE else 140
             if section in (self.S22_CHASE_START, self.S22_CHASE_CONTINUE):
                 self.beast_chase_grace = 1.8 if section == self.S22_CHASE_CONTINUE else 0.0
         self.held_keys.clear()
@@ -900,12 +901,13 @@ class Stage2(StageBase):
             and self.beast.state == "chasing"
             and self.section == self.S22_CHASE_CONTINUE
             and self.beast_chase_grace <= 0.0
+            and self.player.x >= 350
             and abs(self.beast.x - self.player.x) < 55
         ):
             self.beast.attack()
             self.caught = True
         if self.vine is not None and self.vine.blocks(self.player):
-            self.player.x = self.vine.x - 75
+            self.player.x = self.vine.x - 55
         if self.barrier is not None and self.barrier.blocks(self.player.x):
             self.player.x = self.barrier.x - 95
         self._advance_section_if_needed()
@@ -1051,7 +1053,11 @@ class Stage2(StageBase):
         if next_section is None:
             game_framework.change_mode(Stage3())
             return
-        self._enter_section(next_section)
+        preserve_beast_gap = None
+        if self.section == self.S22_CHASE_START and next_section == self.S22_CHASE_CONTINUE:
+            if self.beast is not None:
+                preserve_beast_gap = self.player.x - self.beast.x
+        self._enter_section(next_section, preserve_beast_gap=preserve_beast_gap)
 
     def _in_gap(self, x):
         return self.section in (self.S22_MUSHROOM_GAP, self.S22_FLOWER_GAP) and self.GAP_LEFT < x < self.GAP_RIGHT
