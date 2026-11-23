@@ -243,7 +243,8 @@ class Stage1(StageBase):
             self.interaction_requested = False
         previous_y = self.player.y
         self._prepare_support_surface()
-        self.player.update(1.0 / 60.0, self.held_keys, min_x=35, max_x=1270)
+        if not self.bush.animating:
+            self.player.update(1.0 / 60.0, self.held_keys, min_x=35, max_x=1270)
         self._resolve_rock_collision(previous_y)
         if (
             self.part == self.PART_MOVEMENT
@@ -269,7 +270,13 @@ class Stage1(StageBase):
                 self.player.ground_y = self.rock.top
             return
         self.player.ground_y = self.ground_y
-        if self.player.on_ground:
+        if self.player.on_ground and self.player.y > self.rock.top:
+            self.player.y = self.rock.top
+            self.player.ground_y = self.rock.top
+        elif self.player.on_ground and self.player.y >= self.rock.top - 1:
+            self.player.on_ground = False
+            self.player.velocity_y = 0.0
+        elif self.player.on_ground and abs(self.player.y - self.ground_y) > 1.0:
             self.player.on_ground = False
             self.player.velocity_y = 0.0
 
@@ -323,7 +330,8 @@ class Stage1(StageBase):
             self.bush.draw()
             if self.bush.can_interact(self.player.x) and not self.bush.animating:
                 self.e_icon.draw(self.bush.x, 350, 42, 42)
-        self.player.draw()
+        if self.bush is None or (not self.bush.animating and not self.bush.hidden):
+            self.player.draw()
         if self.part == self.PART_MOVEMENT:
             self.movement_ui.draw(1100, 535, 260, 310)
         else:
@@ -792,11 +800,13 @@ class Stage2(StageBase):
                     self.ground_y,
                 )
         elif section == self.S22_MUSHROOM_GAP:
+            self.beast = None
             self.mushroom = MushroomPlatform(
                 self.images["mushroom.png"], 430, self.ground_y + 100
             )
             self.obstacles = self._gap_side_obstacles()
         elif section == self.S22_FLOWER_GAP:
+            self.beast = None
             self.flower = FlowerPlatform(690, 850, self.ground_y + 80)
             self.obstacles = self._gap_side_obstacles()
         if reset_player:
@@ -808,7 +818,7 @@ class Stage2(StageBase):
                 else:
                     self.beast.x = -80 if section == self.S22_CHASE_CONTINUE else 140
             if section in (self.S22_CHASE_START, self.S22_CHASE_CONTINUE):
-                self.beast_chase_grace = 1.8 if section == self.S22_CHASE_CONTINUE else 0.0
+                self.beast_chase_grace = 0.0
         self.held_keys.clear()
 
     def _background_for(self, section):
@@ -900,8 +910,7 @@ class Stage2(StageBase):
             self.beast is not None
             and self.beast.state == "chasing"
             and self.section == self.S22_CHASE_CONTINUE
-            and self.beast_chase_grace <= 0.0
-            and self.player.x >= 350
+            and self.player.x >= 500
             and abs(self.beast.x - self.player.x) < 55
         ):
             self.beast.attack()
