@@ -9,6 +9,7 @@ from pico2d import (
     SDL_MOUSEBUTTONDOWN,
     SDL_KEYDOWN,
     SDL_KEYUP,
+    load_font,
     draw_rectangle,
     load_image,
 )
@@ -666,6 +667,15 @@ class VineBarrier:
 class Stage2(StageBase):
     """6개 구간으로 구성된 Stage 2 진행 모드."""
 
+    TEMP_SECTION_NAMES = {
+        1: "A",
+        2: "B",
+        3: "C",
+        4: "D",
+        5: "E",
+        6: "F",
+    }
+
     S21_FLOWER = 1
     S21_MUSHROOM = 2
     S22_CHASE_START = 3
@@ -706,6 +716,7 @@ class Stage2(StageBase):
         self.interaction_requested = False
         self.section_transitioned = False
         self.beast_chase_grace = 0.0
+        self.section_name_font = None
 
     def init(self):
         root = os.path.dirname(__file__)
@@ -721,6 +732,7 @@ class Stage2(StageBase):
         ):
             self.images[name] = load_image(os.path.join(root, name))
         self.e_icon = self.images["e_icon_no_yellow_no_sword.png"]
+        self.section_name_font = load_font("C:/Windows/Fonts/arial.ttf", 24)
         self.player = Player(
             80,
             self.ground_y,
@@ -866,6 +878,8 @@ class Stage2(StageBase):
                 self.caught = False
                 self.dead = True
             return
+        if self._go_previous_section_if_needed():
+            return
         self._activate_nearby_platform()
         if self.flower is not None:
             self.flower.update(dt)
@@ -999,24 +1013,30 @@ class Stage2(StageBase):
                 else:
                     self.player.x = platform.right + 26
 
+    def _go_previous_section_if_needed(self):
+        if self.section_transitioned:
+            return False
+        if self.player.x > 35:
+            return False
+        previous_section = {
+            self.S21_FLOWER: None,
+            self.S21_MUSHROOM: self.S21_FLOWER,
+            self.S22_CHASE_START: self.S21_MUSHROOM,
+            self.S22_CHASE_CONTINUE: self.S22_CHASE_START,
+            self.S22_MUSHROOM_GAP: self.S22_CHASE_CONTINUE,
+            self.S22_FLOWER_GAP: self.S22_MUSHROOM_GAP,
+        }.get(self.section)
+        if previous_section is None:
+            self.player.x = 35
+            return False
+        self.section_transitioned = True
+        self._enter_section(previous_section)
+        self._reset_player(1240)
+        self.held_keys.clear()
+        return True
+
     def _advance_section_if_needed(self):
         if self.section_transitioned:
-            return
-        left, _, _, _ = self.player.collision_box
-        if left <= 35:
-            previous_section = {
-                self.S21_FLOWER: None,
-                self.S21_MUSHROOM: self.S21_FLOWER,
-                self.S22_CHASE_START: self.S21_MUSHROOM,
-                self.S22_CHASE_CONTINUE: self.S22_CHASE_START,
-                self.S22_MUSHROOM_GAP: self.S22_CHASE_CONTINUE,
-                self.S22_FLOWER_GAP: self.S22_MUSHROOM_GAP,
-            }.get(self.section)
-            if previous_section is not None:
-                self.section_transitioned = True
-                self._enter_section(previous_section)
-                self._reset_player(1240)
-                self.held_keys.clear()
             return
         if self.player.collision_box[2] < game_framework.SCREEN_WIDTH:
             return
@@ -1063,6 +1083,11 @@ class Stage2(StageBase):
 
     def draw(self):
         self._draw_background()
+        if self.section_name_font is not None:
+            label = self.TEMP_SECTION_NAMES.get(self.section, "?")
+            draw_rectangle(20, 660, 100, 700, 255, 255, 255, 220, True)
+            draw_rectangle(20, 660, 100, 700, 0, 0, 0, 255, False)
+            self.section_name_font.draw(43, 672, label, (0, 0, 0))
         for obstacle in self.obstacles:
             obstacle.draw()
         if self.flower is not None:
