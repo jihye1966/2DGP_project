@@ -107,6 +107,7 @@ class Bush:
         self.ground_y = ground_y
         self.frame = 0
         self.frame_time = 0.0
+        self.bottom = top - 220
         self.direction = 1
         self.animating = False
         self.hidden = False
@@ -359,14 +360,28 @@ class Platform:
 class FlowerPlatform(Platform):
     """E키로 활성화되는 꽃 발판."""
 
+    COLUMNS = 4
+    ROWS = 2
+    FRAME_INTERVAL = 0.1
     PERIOD = 1.6
     OPEN_TIME = 0.8
 
-    def __init__(self, left, right, top):
-        super().__init__(left, right, top)
+    def __init__(self, image, left, right, top):
+        super().__init__(
+            left,
+            right,
+            top,
+            image,
+            right - left + 100,
+            220,
+            (left + right) / 2,
+        )
         self.time = 0.0
         self.active = False
         self.used = False
+        self.frame = 0
+        self.frame_time = 0.0
+        self.bottom = top - 220
 
     @property
     def opened(self):
@@ -380,12 +395,40 @@ class FlowerPlatform(Platform):
     def update(self, dt):
         if self.active:
             self.time += dt
+        if not self.active:
+            self.frame = 0
+            return
+        self.frame_time += dt
+        if self.frame_time >= self.FRAME_INTERVAL:
+            self.frame_time = 0.0
+            if self.opened:
+                self.frame = 4 + ((self.frame - 4 + 1) % 4)
+            else:
+                self.frame = (self.frame + 1) % 4
 
     def draw(self):
-        super().draw()
+        if self.image is not None:
+            column = self.frame % self.COLUMNS
+            row = self.frame // self.COLUMNS
+            left = round(column * self.image.w / self.COLUMNS)
+            right = round((column + 1) * self.image.w / self.COLUMNS)
+            top = self.image.h - round(row * self.image.h / self.ROWS)
+            bottom = self.image.h - round((row + 1) * self.image.h / self.ROWS)
+            self.image.clip_composite_draw(
+                left,
+                bottom,
+                right - left,
+                top - bottom,
+                0,
+                "",
+                self.center_x,
+                self.top - self.height / 2,
+                self.width,
+                self.height,
+            )
         draw_rectangle(
             self.left,
-            self.top - 45,
+            self.bottom,
             self.right,
             self.top,
             255,
@@ -602,11 +645,11 @@ class HangingVine:
         self.image = image
         self.x = x
         self.ground_y = ground_y
-        self.width = 300
-        self.height = 450
-        self.collision_width = 220
+        self.width = 220
+        self.height = 330
+        self.collision_width = 160
         self.collision_bottom = ground_y
-        self.collision_top = ground_y + 430
+        self.collision_top = ground_y + 300
         self.left = x - self.collision_width / 2
         self.right = x + self.collision_width / 2
 
@@ -619,7 +662,7 @@ class HangingVine:
     def draw(self):
         self.image.draw(
             self.x,
-            self.ground_y + 205,
+            self.ground_y + 165,
             self.width,
             self.height,
         )
@@ -759,6 +802,7 @@ class Stage2(StageBase):
             "vine_cut_4x2_640px.png",
             "high_rock.png",
             "high_stump.png",
+            "flower.png",
         ):
             self.images[name] = load_image(os.path.join(root, name))
         self.e_icon = self.images["e_icon_no_yellow_no_sword.png"]
@@ -797,7 +841,12 @@ class Stage2(StageBase):
         self.barrier = None
         self._load_background(self._background_for(section))
         if section == self.S21_FLOWER:
-            self.flower = FlowerPlatform(650, 820, self.ground_y + 80)
+            self.flower = FlowerPlatform(
+                self.images["flower.png"],
+                650,
+                820,
+                self.ground_y + 220,
+            )
         elif section == self.S21_MUSHROOM:
             self.mushroom = MushroomPlatform(
                 self.images["mushroom.png"], 720, self.ground_y + 100
@@ -831,7 +880,12 @@ class Stage2(StageBase):
             self.obstacles = self._gap_side_obstacles()
         elif section == self.S22_FLOWER_GAP:
             self.beast = None
-            self.flower = FlowerPlatform(690, 850, self.ground_y + 80)
+            self.flower = FlowerPlatform(
+                self.images["flower.png"],
+                690,
+                850,
+                self.ground_y + 220,
+            )
             self.obstacles = self._gap_side_obstacles()
         if reset_player:
             start_x = 220 if section == self.S22_CHASE_CONTINUE else 80

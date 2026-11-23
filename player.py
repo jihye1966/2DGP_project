@@ -146,7 +146,10 @@ class Player:
                 PlayerState.SLIDE_RELEASE,
                 PlayerState.CROUCH,
             ):
-                speed *= 0.65
+                if self.state == PlayerState.SLIDE:
+                    speed = self.speed
+                else:
+                    speed *= 0.65
             self.x += direction * speed * dt
         else:
             # 공중에서도 방향키를 유지하면 수평 이동을 계속한다.
