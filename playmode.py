@@ -1103,6 +1103,12 @@ class Stage2(StageBase):
             draw_rectangle(20, 660, 100, 700, 255, 255, 255, 220, True)
             draw_rectangle(20, 660, 100, 700, 0, 0, 0, 255, False)
             self.section_name_font.draw(43, 672, label, (0, 0, 0))
+            if self.section == self.S22_CHASE_CONTINUE:
+                draw_rectangle(110, 660, 330, 700, 255, 255, 255, 220, True)
+                draw_rectangle(110, 660, 330, 700, 0, 0, 0, 255, False)
+                beast_x = self.beast.x if self.beast is not None else 0.0
+                debug_text = "PX %.1f  BX %.1f" % (self.player.x, beast_x)
+                self.section_name_font.draw(118, 672, debug_text, (0, 0, 0))
         for obstacle in self.obstacles:
             obstacle.draw()
         if self.flower is not None:
