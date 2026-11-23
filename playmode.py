@@ -107,7 +107,6 @@ class Bush:
         self.ground_y = ground_y
         self.frame = 0
         self.frame_time = 0.0
-        self.bottom = top - 220
         self.direction = 1
         self.animating = False
         self.hidden = False
