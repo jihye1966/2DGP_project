@@ -8,8 +8,7 @@ class Stage3Beast:
     }
     EATEN_DURATION = 1.0
     TIME_EPSILON = 1e-9
-    DETECTION_RANGE = 360.0
-    DRAW_SIZE = 520
+    DRAW_SIZE = 480
 
     def __init__(self, image, x, ground_y):
         self.image = image
@@ -41,7 +40,7 @@ class Stage3Beast:
     def finished(self):
         return self.phase == "finished"
 
-    def update(self, dt, player_x, player_occluded):
+    def update(self, dt, player_in_cover):
         if self.phase == "finished":
             return
         if self.phase == "eaten":
@@ -49,11 +48,7 @@ class Stage3Beast:
             return
 
         self.phase_time += dt
-        if (
-            self.phase == "scan"
-            and not player_occluded
-            and abs(player_x - self.x) <= self.DETECTION_RANGE
-        ):
+        if self.phase == "scan" and not player_in_cover:
             self.phase = "eaten"
             self.phase_time = 0.0
             self.frame = 0
@@ -109,7 +104,7 @@ class Stage3Beast:
 
 
 class Stage3Tree:
-    OCCLUSION_WIDTH_RATIO = 0.56
+    COVER_ZONE_WIDTH_RATIO = 0.56
 
     def __init__(self, image, x, ground_y, width, height):
         self.image = image
@@ -118,8 +113,8 @@ class Stage3Tree:
         self.width = width
         self.height = height
 
-    def occludes_player(self, player_x):
-        return abs(player_x - self.x) <= self.width * self.OCCLUSION_WIDTH_RATIO / 2
+    def provides_cover(self, player_x):
+        return abs(player_x - self.x) <= self.width * self.COVER_ZONE_WIDTH_RATIO / 2
 
     def draw(self):
         self.image.draw(

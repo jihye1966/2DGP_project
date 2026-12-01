@@ -951,7 +951,7 @@ class Stage3(StageBase):
     BACKGROUND_NAME = "stage3.png"
     BEAST_SHEET_NAME = "stage3_beast_animation_sheet.png"
     TREE_POSITIONS = (220, 500, 780, 1060)
-    TREE_DRAW_SIZE = (190, 285)
+    TREE_DRAW_SIZE = (250, 375)
     BEAST_UI_Y_OFFSET = 560
     BEAST_UI_SIZE = 80
     RETRY_PANEL = (380, 240, 900, 480)
@@ -1047,10 +1047,10 @@ class Stage3(StageBase):
         dt = 1.0 / 60.0
         if not self.beast.eating:
             self.player.update(dt, self.held_keys, min_x=35, max_x=1245)
-        player_occluded = any(
-            tree.occludes_player(self.player.x) for tree in self.trees
+        player_in_cover = any(
+            tree.provides_cover(self.player.x) for tree in self.trees
         )
-        self.beast.update(dt, self.player.x, player_occluded)
+        self.beast.update(dt, player_in_cover)
         if self.beast.finished:
             self.dead = True
             self.retry_requested = False
@@ -1082,10 +1082,10 @@ class Stage3(StageBase):
             self.background.h * self.background_scale,
         )
         self.beast.draw()
-        if not self.beast.eating and not self.dead:
-            self.player.draw()
         for tree in self.trees:
             tree.draw()
+        if not self.beast.eating and not self.dead:
+            self.player.draw()
         if self.beast.turning:
             self.ui_stage3_beast.draw(
                 self.beast.x,
