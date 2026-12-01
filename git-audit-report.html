@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git 개발 통계 보고서</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #17233c;
+    --muted: #6f7d93;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f3f6fb;
+    color: var(--ink);
+    font-family: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1180px; margin: 0 auto; padding: 46px 32px 38px; }
+  .hero {
+    position: relative; overflow: hidden; border-radius: 22px;
+    padding: 36px 42px; color: white;
+    background: linear-gradient(118deg, #172b50 0%, #244b85 58%, #3479b7 100%);
+    box-shadow: 0 16px 38px #1c3e7021;
+  }
+  .hero:after {
+    content: ""; position: absolute; width: 330px; height: 330px; border-radius: 50%;
+    right: -80px; top: -190px; border: 1px solid #ffffff25;
+    box-shadow: 0 0 0 35px #ffffff0c, 0 0 0 72px #ffffff09;
+  }
+  .eyebrow { font-size: 12px; letter-spacing: .16em; font-weight: 700; opacity: .76; }
+  h1 { margin: 12px 0 10px; font-size: 34px; letter-spacing: -.04em; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 18px 0; }
+  .metric, .card {
+    background: white; border: 1px solid #eaf0f7; border-radius: 16px;
+    box-shadow: 0 5px 18px #203b6410;
+  }
+  .metric { min-height: 112px; padding: 19px 21px; }
+  .metric-label { color: var(--muted); font-size: 12px; font-weight: 650; }
+  .metric-value { margin-top: 11px; font-size: 26px; font-weight: 750; letter-spacing: -.04em; }
+  .metric-value small { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+  .card { padding: 25px 28px 20px; }
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  h2 { margin: 0; font-size: 19px; letter-spacing: -.025em; }
+  .chart-wrap { margin-top: 14px; }
+  svg { width: 100%; height: auto; overflow: visible; }
+  .grid { stroke: #e9eef6; stroke-width: 1; }
+  .axis, .date-label { fill: #8a97aa; font-size: 11px; }
+  .bar { fill: #6e95f2; }
+  @media (max-width: 760px) {
+    .page { padding: 20px 14px; }
+    .hero { padding: 28px 24px; }
+    h1 { font-size: 28px; }
+    .metrics { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    .metric { padding: 15px; min-height: 96px; }
+    .metric-value { font-size: 23px; }
+    .card { padding: 20px 14px; }
+    .insights { grid-template-columns: 1fr; gap: 9px; }
+  }
+  @media print {
+    @page { size: A4 landscape; margin: 10mm; }
+    body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .page { max-width: none; padding: 0; }
+    .hero, .metric, .card { box-shadow: none; }
+    .hero { padding: 23px 30px; }
+    .metrics { margin: 11px 0; }
+    .metric { min-height: 86px; padding: 13px 17px; }
+    .card { padding: 17px 22px 10px; }
+    .chart-wrap { margin-top: 5px; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <div class="eyebrow">WEIRD FOREST · DEVELOPMENT SNAPSHOT</div>
+    <h1>Git 개발 통계 보고서</h1>
+  </header>
+  <section class="metrics" aria-label="핵심 통계">
+    <article class="metric"><div class="metric-label">개발 시작일 · 최초 커밋</div>
+      <div class="metric-value">2026.11.03</div></article>
+    <article class="metric"><div class="metric-label">개발 기간</div>
+      <div class="metric-value">29<small>일 경과</small></div></article>
+    <article class="metric"><div class="metric-label">총 커밋</div>
+      <div class="metric-value">46<small>회</small></div></article>
+  </section>
+  <section class="card" aria-labelledby="chart-title">
+    <div class="section-head">
+      <h2 id="chart-title">날짜별 커밋 횟수</h2>
+    </div>
+    <div class="chart-wrap"><svg viewBox="0 0 1120 390" role="img" aria-label="날짜별 커밋 횟수 막대그래프"><line x1="60" y1="334.0" x2="1102" y2="334.0" class="grid"/><text x="48" y="338.0" class="axis" text-anchor="end">0</text><line x1="60" y1="259.0" x2="1102" y2="259.0" class="grid"/><text x="48" y="263.0" class="axis" text-anchor="end">6</text><line x1="60" y1="184.0" x2="1102" y2="184.0" class="grid"/><text x="48" y="188.0" class="axis" text-anchor="end">12</text><line x1="60" y1="109.0" x2="1102" y2="109.0" class="grid"/><text x="48" y="113.0" class="axis" text-anchor="end">18</text><line x1="60" y1="34.0" x2="1102" y2="34.0" class="grid"/><text x="48" y="38.0" class="axis" text-anchor="end">24</text><rect x="66.6" y="309.0" width="21.5" height="25.0" rx="5" class="bar"/><text x="77.4" y="361" class="date-label" text-anchor="middle">11/3</text><rect x="101.3" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="136.1" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="170.8" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><text x="181.6" y="361" class="date-label" text-anchor="middle">11/6</text><rect x="205.5" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="240.3" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="275.0" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><text x="285.8" y="361" class="date-label" text-anchor="middle">11/9</text><rect x="309.7" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="344.5" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="379.2" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><text x="390.0" y="361" class="date-label" text-anchor="middle">11/12</text><rect x="413.9" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="448.7" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="483.4" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><text x="494.2" y="361" class="date-label" text-anchor="middle">11/15</text><rect x="518.1" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="552.9" y="71.5" width="21.5" height="262.5" rx="5" class="bar"/><rect x="587.6" y="246.5" width="21.5" height="87.5" rx="5" class="bar"/><text x="598.4" y="361" class="date-label" text-anchor="middle">11/18</text><rect x="622.3" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="657.1" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="691.8" y="321.5" width="21.5" height="12.5" rx="5" class="bar"/><text x="702.6" y="361" class="date-label" text-anchor="middle">11/21</text><rect x="726.5" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="761.3" y="234.0" width="21.5" height="100.0" rx="5" class="bar"/><rect x="796.0" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><text x="806.8" y="361" class="date-label" text-anchor="middle">11/24</text><rect x="830.7" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="865.5" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="900.2" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><text x="911.0" y="361" class="date-label" text-anchor="middle">11/27</text><rect x="934.9" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="969.7" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><rect x="1004.4" y="334.0" width="21.5" height="0.0" rx="5" class="bar"/><text x="1015.2" y="361" class="date-label" text-anchor="middle">11/30</text><rect x="1039.1" y="309.0" width="21.5" height="25.0" rx="5" class="bar"/><rect x="1073.9" y="271.5" width="21.5" height="62.5" rx="5" class="bar"/><text x="1084.6" y="361" class="date-label" text-anchor="middle">12/2</text></svg></div>
+  </section>
+</main>
+</body>
+</html>
