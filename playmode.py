@@ -958,6 +958,7 @@ class Stage3(StageBase):
     BEAST_SHEET_NAME = "stage3_beast_animation_sheet.png"
     TREE_POSITIONS = (220, 500, 780, 1060)
     TREE_DRAW_SIZE = (300, 450)
+    TREE_Y_OFFSET = -25
     BEAST_UI_Y_OFFSET = 500
     BEAST_UI_SIZE = 80
     RETRY_IMAGE_RECT = (260, 220, 1020, 500)
@@ -1011,7 +1012,7 @@ class Stage3(StageBase):
             Stage3Tree(
                 tree_images[index % len(tree_images)],
                 x,
-                self.ground_y,
+                self.ground_y + self.TREE_Y_OFFSET,
                 width,
                 height,
             )
