@@ -246,7 +246,8 @@ class Stage2(StageBase):
         BACKGROUND_S22: 225,
         BACKGROUND_S22_GAP: 225,
     }
-    RETRY_RECT = (430, 275, 850, 445)
+    RETRY_RECT = (260, 220, 1020, 500)
+    RETRY_DRAW_WIDTH = 760
     GAP_LEFT = 500
     GAP_RIGHT = 900
     BEAST_GAP_EDGE_X = GAP_LEFT - 90
@@ -305,6 +306,7 @@ class Stage2(StageBase):
             "bush_hide_bright_8frames_4x2_330x160.png",
             "bush_hide_dark_8frames.png",
             "ui_flowerBeast.png",
+            "ui_retry.png",
         ):
             self.images[name] = load_image(os.path.join(root, name))
         self._randomize_obstacle_layouts()
@@ -940,22 +942,26 @@ class Stage2(StageBase):
         ):
             self.e_icon.draw(target.center_x, 350, 42, 42)
         if self.dead:
-            left, bottom, right, top = self.RETRY_RECT
-            draw_rectangle(left, bottom, right, top, 20, 20, 20, 235, True)
-            draw_rectangle(left, bottom, right, top, 255, 255, 255, 255, False)
-            draw_rectangle(535, 305, 745, 385, 180, 50, 50, 255, True)
-            draw_rectangle(535, 305, 745, 385, 255, 255, 255, 255, False)
+            retry_image = self.images["ui_retry.png"]
+            retry_width = self.RETRY_DRAW_WIDTH
+            retry_height = retry_width * retry_image.h / retry_image.w
+            retry_image.draw(
+                game_framework.SCREEN_WIDTH / 2,
+                game_framework.SCREEN_HEIGHT / 2,
+                retry_width,
+                retry_height,
+            )
 
 
 class Stage3(StageBase):
     BACKGROUND_NAME = "stage3.png"
     BEAST_SHEET_NAME = "stage3_beast_animation_sheet.png"
     TREE_POSITIONS = (220, 500, 780, 1060)
-    TREE_DRAW_SIZE = (250, 375)
-    BEAST_UI_Y_OFFSET = 560
+    TREE_DRAW_SIZE = (300, 450)
+    BEAST_UI_Y_OFFSET = 500
     BEAST_UI_SIZE = 80
-    RETRY_PANEL = (380, 240, 900, 480)
-    RETRY_BUTTON = (500, 290, 780, 390)
+    RETRY_IMAGE_RECT = (260, 220, 1020, 500)
+    RETRY_DRAW_WIDTH = 760
     PLAYER_START_X = 90
 
     def __init__(self):
@@ -968,7 +974,7 @@ class Stage3(StageBase):
         self.trees = []
         self.beast_sheet = None
         self.ui_stage3_beast = None
-        self.retry_font = None
+        self.ui_retry = None
         self.dead = False
         self.retry_requested = False
 
@@ -977,11 +983,11 @@ class Stage3(StageBase):
         self.background = load_image(os.path.join(root, self.BACKGROUND_NAME))
         self.beast_sheet = load_image(os.path.join(root, self.BEAST_SHEET_NAME))
         self.ui_stage3_beast = load_image(os.path.join(root, "ui_stage3Beast.png"))
+        self.ui_retry = load_image(os.path.join(root, "ui_retry.png"))
         tree_images = [
             load_image(os.path.join(root, "tree1.png")),
             load_image(os.path.join(root, "tree2.png")),
         ]
-        self.retry_font = load_font("C:/Windows/Fonts/arial.ttf", 32)
         self.background_scale = min(
             game_framework.SCREEN_WIDTH / self.background.w,
             game_framework.SCREEN_HEIGHT / self.background.h,
@@ -1064,7 +1070,7 @@ class Stage3(StageBase):
         )
 
     def _retry_button_contains(self, x, y):
-        left, bottom, right, top = self.RETRY_BUTTON
+        left, bottom, right, top = self.RETRY_IMAGE_RECT
         return left <= x <= right and bottom <= y <= top
 
     def _retry(self):
@@ -1097,15 +1103,14 @@ class Stage3(StageBase):
             self._draw_retry()
 
     def _draw_retry(self):
-        draw_rectangle(0, 0, 1280, 720, 0, 0, 0, 155, True)
-        left, bottom, right, top = self.RETRY_PANEL
-        draw_rectangle(left, bottom, right, top, 20, 20, 20, 240, True)
-        draw_rectangle(left, bottom, right, top, 255, 255, 255, 255, False)
-        self.retry_font.draw(570, 405, "CAUGHT", (255, 255, 255))
-        left, bottom, right, top = self.RETRY_BUTTON
-        draw_rectangle(left, bottom, right, top, 180, 50, 50, 255, True)
-        draw_rectangle(left, bottom, right, top, 255, 255, 255, 255, False)
-        self.retry_font.draw(577, 315, "RETRY", (255, 255, 255))
+        retry_width = self.RETRY_DRAW_WIDTH
+        retry_height = retry_width * self.ui_retry.h / self.ui_retry.w
+        self.ui_retry.draw(
+            game_framework.SCREEN_WIDTH / 2,
+            game_framework.SCREEN_HEIGHT / 2,
+            retry_width,
+            retry_height,
+        )
 
 
 class Stage4(StageBase):

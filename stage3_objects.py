@@ -8,7 +8,7 @@ class Stage3Beast:
     }
     EATEN_DURATION = 1.0
     TIME_EPSILON = 1e-9
-    DRAW_SIZE = 480
+    DRAW_SIZE = 440
 
     def __init__(self, image, x, ground_y):
         self.image = image
