@@ -1,6 +1,7 @@
 """Stage 1 튜토리얼과 Stage 2~4의 기본 모드 구조."""
 
 import os
+import random
 
 from pico2d import (
     SDLK_e,
@@ -15,7 +16,17 @@ from pico2d import (
 )
 
 import game_framework
+from flower_beast import FlowerBeast
 from player import Player, PlayerState
+from platforms import (
+    FlowerPlatform,
+    MushroomPlatform,
+    ObstaclePlatform,
+    StoneBridge,
+)
+from stage1_objects import Bush, Rock
+from stage3_objects import Stage3Beast, Stage3Tree
+from vines import HangingVine, HidingVine, VineBarrier
 
 
 class StageBase:
@@ -49,135 +60,6 @@ class StageBase:
         draw_rectangle(0, 0, game_framework.SCREEN_WIDTH, self.ground_y)
         draw_rectangle(0, self.ground_y, game_framework.SCREEN_WIDTH, game_framework.SCREEN_HEIGHT)
         self.player.draw()
-
-
-class Rock:
-    """Stage 1 PART 2의 평평한 바위 플랫폼."""
-
-    # 원본 바위의 16:9 비율을 유지하면서 현재 점프 높이로 착지 가능하게 조정한다.
-    WIDTH = 196
-    HEIGHT = 110
-    COLLISION_HEIGHT = 84
-    DRAW_BOTTOM_OFFSET = 5
-
-    def __init__(self, image, center_x, ground_y):
-        self.image = image
-        self.left = center_x - self.WIDTH / 2
-        self.right = center_x + self.WIDTH / 2
-        self.top = ground_y + self.COLLISION_HEIGHT
-        self.bottom = ground_y
-
-    def draw(self):
-        draw_bottom = self.bottom - self.DRAW_BOTTOM_OFFSET
-        self.image.draw(
-            (self.left + self.right) / 2,
-            draw_bottom + self.HEIGHT / 2,
-            self.WIDTH,
-            self.HEIGHT,
-        )
-        draw_rectangle(
-            self.left,
-            self.bottom,
-            self.right,
-            self.top,
-            255,
-            0,
-            0,
-            255,
-            False,
-        )
-
-    def contains_x(self, x, half_width=26):
-        return self.left - half_width < x < self.right + half_width
-
-
-class Bush:
-    """PART 2에서 E키로 숨기 애니메이션을 재생하는 덤불."""
-
-    WIDTH = 330
-    HEIGHT = 160
-    COLUMNS = 4
-    ROWS = 2
-    FRAME_INTERVAL = 0.1
-
-    def __init__(self, static_image, animation_image, center_x, ground_y):
-        self.static_image = static_image
-        self.animation_image = animation_image
-        self.x = center_x
-        self.ground_y = ground_y
-        self.frame = 0
-        self.frame_time = 0.0
-        self.direction = 1
-        self.animating = False
-        self.hidden = False
-
-    def can_interact(self, player_x):
-        return abs(player_x - self.x) <= 150
-
-    def toggle_visibility(self):
-        if self.animating:
-            return
-        if self.hidden:
-            self.animating = True
-            self.frame = self.COLUMNS * self.ROWS - 1
-            self.frame_time = 0.0
-            self.direction = -1
-        else:
-            self.animating = True
-            self.frame = 0
-            self.frame_time = 0.0
-            self.direction = 1
-
-    def update(self, dt):
-        if not self.animating:
-            return
-        self.frame_time += dt
-        if self.frame_time < self.FRAME_INTERVAL:
-            return
-        self.frame_time -= self.FRAME_INTERVAL
-        self.frame += self.direction
-        if self.frame >= self.COLUMNS * self.ROWS:
-            self.frame = self.COLUMNS * self.ROWS - 1
-            self.animating = False
-            self.hidden = True
-        elif self.frame < 0:
-            self.frame = 0
-            self.animating = False
-            self.hidden = False
-
-    def draw(self):
-        if not self.animating:
-            self.static_image.draw(self.x, self.ground_y + self.HEIGHT / 2, self.WIDTH, self.HEIGHT)
-            draw_rectangle(
-                self.x - self.WIDTH / 2,
-                self.ground_y,
-                self.x + self.WIDTH / 2,
-                self.ground_y + self.HEIGHT,
-                255,
-                0,
-                0,
-                255,
-                False,
-            )
-            return
-        column = self.frame % self.COLUMNS
-        row = self.frame // self.COLUMNS
-        left = column * self.animation_image.w // self.COLUMNS
-        right = (column + 1) * self.animation_image.w // self.COLUMNS
-        top = self.animation_image.h - row * self.animation_image.h // self.ROWS
-        bottom = self.animation_image.h - (row + 1) * self.animation_image.h // self.ROWS
-        self.animation_image.clip_composite_draw(
-            left,
-            bottom,
-            right - left,
-            top - bottom,
-            0,
-            "",
-            self.x,
-            self.ground_y + self.HEIGHT / 2,
-            self.WIDTH,
-            self.HEIGHT,
-        )
 
 
 class Stage1(StageBase):
@@ -338,404 +220,6 @@ class Stage1(StageBase):
             self.action_ui.draw(1100, 535, 273, 242)
 
 
-class Platform:
-    def __init__(self, left, right, top, image=None, width=0, height=0, center_x=0):
-        self.left = left
-        self.right = right
-        self.top = top
-        self.image = image
-        self.width = width
-        self.height = height
-        self.center_x = center_x or (left + right) / 2
-
-    def draw(self):
-        if self.image is not None:
-            self.image.draw(self.center_x, self.top - self.height / 2, self.width, self.height)
-
-    def supports(self, x):
-        return self.left - 26 < x < self.right + 26
-
-
-class FlowerPlatform(Platform):
-    """E키로 활성화되는 꽃 발판."""
-
-    COLUMNS = 4
-    ROWS = 2
-    FRAME_INTERVAL = 0.1
-    PERIOD = 1.6
-    OPEN_TIME = 0.8
-
-    def __init__(self, image, left, right, top):
-        super().__init__(
-            left,
-            right,
-            top,
-            image,
-            right - left + 100,
-            220,
-            (left + right) / 2,
-        )
-        self.time = 0.0
-        self.active = False
-        self.used = False
-        self.frame = 0
-        self.frame_time = 0.0
-        self.bottom = top - 220
-
-    @property
-    def opened(self):
-        return self.active and self.time % self.PERIOD < self.OPEN_TIME
-
-    def activate(self):
-        if not self.active:
-            self.active = True
-            self.time = 0.0
-
-    def update(self, dt):
-        if self.active:
-            self.time += dt
-        if not self.active:
-            self.frame = 0
-            return
-        self.frame_time += dt
-        if self.frame_time >= self.FRAME_INTERVAL:
-            self.frame_time = 0.0
-            if self.opened:
-                self.frame = 4 + ((self.frame - 4 + 1) % 4)
-            else:
-                self.frame = (self.frame + 1) % 4
-
-    def draw(self):
-        if self.image is not None:
-            column = self.frame % self.COLUMNS
-            row = self.frame // self.COLUMNS
-            left = round(column * self.image.w / self.COLUMNS)
-            right = round((column + 1) * self.image.w / self.COLUMNS)
-            top = self.image.h - round(row * self.image.h / self.ROWS)
-            bottom = self.image.h - round((row + 1) * self.image.h / self.ROWS)
-            self.image.clip_composite_draw(
-                left,
-                bottom,
-                right - left,
-                top - bottom,
-                0,
-                "",
-                self.center_x,
-                self.top - self.height / 2,
-                self.width,
-                self.height,
-            )
-        draw_rectangle(
-            self.left,
-            self.bottom,
-            self.right,
-            self.top,
-            255,
-            0,
-            0,
-            255,
-            False,
-        )
-
-    def reset(self):
-        self.time = 0.0
-        self.active = False
-        self.used = False
-
-
-class MushroomPlatform(Platform):
-    COLUMNS = 4
-    ROWS = 2
-
-    def __init__(self, image, center_x, top):
-        super().__init__(center_x - 75, center_x + 75, top, image, 220, 140, center_x)
-        self.frame = 0
-        self.frame_time = 0.0
-        self.bouncing = False
-        self.active = False
-
-    def update(self, dt):
-        if not self.bouncing:
-            return
-        self.frame_time += dt
-        if self.frame_time >= 0.1:
-            self.frame = (self.frame + 1) % (self.COLUMNS * self.ROWS)
-            self.frame_time = 0.0
-            if self.frame == 0:
-                self.bouncing = False
-
-    def bounce(self):
-        if not self.active or self.bouncing:
-            return False
-        self.active = False
-        self.bouncing = True
-        self.frame = 4
-        self.frame_time = 0.0
-        return True
-
-    def activate(self):
-        if not self.active and not self.bouncing:
-            self.active = True
-            return True
-        return False
-
-    def reset(self):
-        self.frame = 0
-        self.frame_time = 0.0
-        self.bouncing = False
-        self.active = False
-
-    def draw(self):
-        column = self.frame % self.COLUMNS
-        row = self.frame // self.COLUMNS
-        left = round(column * self.image.w / self.COLUMNS)
-        right = round((column + 1) * self.image.w / self.COLUMNS)
-        top = self.image.h - round(row * self.image.h / self.ROWS)
-        bottom = self.image.h - round((row + 1) * self.image.h / self.ROWS)
-        visual_bottom = self.top - 100
-        self.image.clip_composite_draw(
-            left,
-            bottom,
-            right - left,
-            top - bottom,
-            0,
-            "",
-            self.center_x,
-            visual_bottom + self.height / 2,
-            self.width,
-            self.height,
-        )
-        draw_rectangle(
-            self.left,
-            self.top - 80,
-            self.right,
-            self.top,
-            255,
-            0,
-            0,
-            255,
-            False,
-        )
-
-
-class ObstaclePlatform(Platform):
-    """Stage 2 추격 구간의 그루터기와 바위."""
-
-    def __init__(
-        self,
-        image,
-        center_x,
-        ground_y,
-        width=120,
-        height=120,
-        collision_width=105,
-        collision_height=95,
-    ):
-        super().__init__(
-            center_x - collision_width / 2,
-            center_x + collision_width / 2,
-            ground_y + collision_height,
-            image,
-            width,
-            height,
-            center_x,
-        )
-        self.bottom = ground_y
-
-    def draw(self):
-        self.image.draw(
-            self.center_x,
-            self.bottom + self.height / 2,
-            self.width,
-            self.height,
-        )
-        draw_rectangle(
-            self.left,
-            self.bottom,
-            self.right,
-            self.top,
-            255,
-            0,
-            0,
-            255,
-            False,
-        )
-
-
-class FlowerBeast:
-    COLUMNS = 8
-    ROWS = 3
-    FRAME_INTERVAL = 0.1
-
-    def __init__(self, image, x, ground_y):
-        self.image = image
-        self.x = x
-        self.y = ground_y
-        self.ground_y = ground_y
-        self.state = "dormant"
-        self.frame = 0
-        self.frame_time = 0.0
-        self.speed = 250.0
-
-    @property
-    def active_animation(self):
-        return self.state in ("transforming", "attacking")
-
-    def trigger(self):
-        if self.state == "dormant":
-            self.state = "transforming"
-            self.frame = 0
-            self.frame_time = 0.0
-
-    def update(self, dt, player_x):
-        if self.state == "dormant":
-            return
-        if self.state == "chasing":
-            direction = 1 if player_x > self.x else -1
-            self.x += direction * self.speed * dt
-            self._animate(dt, 1)
-        elif self.state == "transforming":
-            self._animate(dt, 0)
-            if self.state == "transforming" and self.frame == 7:
-                self.state = "chasing"
-                self.frame = 0
-                self.frame_time = 0.0
-        elif self.state == "attacking":
-            self._animate(dt, 2)
-
-    def attack(self):
-        if self.state == "chasing":
-            self.state = "attacking"
-            self.frame = 0
-            self.frame_time = 0.0
-
-    def _animate(self, dt, row):
-        self.frame_time += dt
-        if self.frame_time < self.FRAME_INTERVAL:
-            return
-        self.frame = (self.frame + 1) % self.COLUMNS
-        self.frame_time = 0.0
-        if row == 2 and self.frame == 0:
-            self.state = "dead"
-
-    def draw(self):
-        row = 0 if self.state == "dormant" else 1 if self.state == "chasing" else 2 if self.state in ("attacking", "dead") else 0
-        frame = 0 if self.state == "dormant" else self.frame
-        left = round(frame * self.image.w / self.COLUMNS)
-        right = round((frame + 1) * self.image.w / self.COLUMNS)
-        top = self.image.h - round(row * self.image.h / self.ROWS)
-        bottom = self.image.h - round((row + 1) * self.image.h / self.ROWS)
-        self.image.clip_composite_draw(
-            left,
-            bottom,
-            right - left,
-            top - bottom,
-            0,
-            "",
-            self.x,
-            self.y + 90,
-            180,
-            180,
-        )
-
-
-class HangingVine:
-    def __init__(self, image, x, ground_y):
-        self.image = image
-        self.x = x
-        self.ground_y = ground_y
-        self.width = 220
-        self.height = 330
-        self.collision_width = 160
-        self.collision_bottom = ground_y
-        self.collision_top = ground_y + 300
-        self.left = x - self.collision_width / 2
-        self.right = x + self.collision_width / 2
-
-    def blocks(self, player):
-        box_left, box_bottom, box_right, box_top = player.collision_box
-        overlaps_x = box_right > self.left and box_left < self.right
-        overlaps_y = box_top > self.collision_bottom and box_bottom < self.collision_top
-        return overlaps_x and overlaps_y and player.on_ground and player.state != PlayerState.SLIDE
-
-    def draw(self):
-        self.image.draw(
-            self.x,
-            self.ground_y + 165,
-            self.width,
-            self.height,
-        )
-        draw_rectangle(
-            self.left,
-            self.collision_bottom,
-            self.right,
-            self.collision_top,
-            255,
-            0,
-            0,
-            255,
-            False,
-        )
-
-
-class VineBarrier:
-    COLUMNS = 4
-    ROWS = 2
-
-    def __init__(self, original, cut_sheet, x, ground_y):
-        self.original = original
-        self.cut_sheet = cut_sheet
-        self.x = x
-        self.center_x = x
-        self.ground_y = ground_y
-        self.width = 150
-        self.height = 150
-        self.cut = False
-        self.cutting = False
-        self.frame = 0
-        self.frame_time = 0.0
-
-    def can_interact(self, player_x):
-        return abs(player_x - self.x) < 150
-
-    def start_cut(self):
-        if not self.cut and not self.cutting:
-            self.cutting = True
-            self.frame = 0
-            self.frame_time = 0.0
-
-    def update(self, dt):
-        if not self.cutting:
-            return
-        self.frame_time += dt
-        if self.frame_time >= 0.1:
-            self.frame += 1
-            self.frame_time = 0.0
-            if self.frame >= self.COLUMNS * self.ROWS:
-                self.cutting = False
-                self.cut = True
-
-    def blocks(self, player_x):
-        return not self.cut and not self.cutting and abs(player_x - self.x) < 90
-
-    def draw(self):
-        if self.cut:
-            return
-        if not self.cutting:
-            self.original.draw(self.x, self.ground_y + 110, self.width, 220)
-            return
-        column = self.frame % self.COLUMNS
-        row = self.frame // self.COLUMNS
-        left = round(column * self.cut_sheet.w / self.COLUMNS)
-        right = round((column + 1) * self.cut_sheet.w / self.COLUMNS)
-        top = self.cut_sheet.h - round(row * self.cut_sheet.h / self.ROWS)
-        bottom = self.cut_sheet.h - round((row + 1) * self.cut_sheet.h / self.ROWS)
-        self.cut_sheet.clip_composite_draw(
-            left, bottom, right - left, top - bottom, 0, "",
-            self.x, self.ground_y + 80, 220, 160
-        )
-
-
 class Stage2(StageBase):
     """6개 구간으로 구성된 Stage 2 진행 모드."""
 
@@ -749,11 +233,11 @@ class Stage2(StageBase):
     }
 
     S21_FLOWER = 1
-    S21_MUSHROOM = 2
-    S22_CHASE_START = 3
+    S22_CHASE_START = 2
+    S22_CHASE_MIDDLE = 3
     S22_CHASE_CONTINUE = 4
-    S22_MUSHROOM_GAP = 5
-    S22_FLOWER_GAP = 6
+    S22_FLOWER_GAP = 5
+    S22_STONE_BRIDGE = 6
     BACKGROUND_S21 = "stage2-1.png"
     BACKGROUND_S22 = "stage2-2.png"
     BACKGROUND_S22_GAP = "stage2_2.png"
@@ -765,10 +249,17 @@ class Stage2(StageBase):
     RETRY_RECT = (430, 275, 850, 445)
     GAP_LEFT = 500
     GAP_RIGHT = 900
+    BEAST_GAP_EDGE_X = GAP_LEFT - 90
+    BEAST_PATROL_BOUNDS = (90, 1210)
 
-    def __init__(self):
+    def __init__(self, start_section=None):
         super().__init__()
-        self.section = self.S21_FLOWER
+        if start_section is None:
+            start_section = self.S21_FLOWER
+        elif start_section not in self.TEMP_SECTION_NAMES:
+            raise ValueError("Invalid Stage 2 start section: %r" % start_section)
+        self.start_section = start_section
+        self.section = start_section
         self.background = None
         self.background_scale = 1.0
         self.background_left = 0.0
@@ -776,9 +267,14 @@ class Stage2(StageBase):
         self.background_name = None
         self.flower = None
         self.mushroom = None
+        self.bridge = None
         self.obstacles = []
+        self.obstacle_vines = []
+        self.obstacle_layouts = {}
+        self.obstacle_dimensions = {}
         self.beast = None
-        self.vine = None
+        self.hiding_vine = None
+        self.player_hidden = False
         self.barrier = None
         self.e_icon = None
         self.images = {}
@@ -789,6 +285,8 @@ class Stage2(StageBase):
         self.section_transitioned = False
         self.beast_chase_grace = 0.0
         self.section_name_font = None
+        self.checkpoint_section = start_section
+        self.checkpoint_x = 80
 
     def init(self):
         root = os.path.dirname(__file__)
@@ -802,8 +300,14 @@ class Stage2(StageBase):
             "high_rock.png",
             "high_stump.png",
             "flower.png",
+            "stone_bridge.png",
+            "bush_compact_stage2.png",
+            "bush_hide_bright_8frames_4x2_330x160.png",
+            "bush_hide_dark_8frames.png",
+            "ui_flowerBeast.png",
         ):
             self.images[name] = load_image(os.path.join(root, name))
+        self._randomize_obstacle_layouts()
         self.e_icon = self.images["e_icon_no_yellow_no_sword.png"]
         self.section_name_font = load_font("C:/Windows/Fonts/arial.ttf", 24)
         self.player = Player(
@@ -812,7 +316,7 @@ class Stage2(StageBase):
             sheet_name="character_dark_matched_8x5_200px.png",
         )
         self.beast = None
-        self._enter_section(self.S21_FLOWER)
+        self._enter_section(self.start_section)
 
     def _load_background(self, filename):
         root = os.path.dirname(__file__)
@@ -830,27 +334,44 @@ class Stage2(StageBase):
             game_framework.SCREEN_HEIGHT - self.background.h * self.background_scale
         ) / 2
 
-    def _enter_section(self, section, reset_player=True, preserve_beast_gap=None):
+    def _enter_section(
+        self,
+        section,
+        reset_player=True,
+        preserve_beast_gap=None,
+        player_start_x=None,
+    ):
         self.section = section
         self.section_transitioned = False
         self.flower = None
         self.mushroom = None
+        self.bridge = None
         self.obstacles = []
-        self.vine = None
+        self.obstacle_vines = []
+        self.hiding_vine = None
+        self.player_hidden = False
         self.barrier = None
+        if section == self.S21_FLOWER:
+            self.beast = None
         self._load_background(self._background_for(section))
         if section == self.S21_FLOWER:
             self.flower = FlowerPlatform(
                 self.images["flower.png"],
-                650,
-                820,
-                self.ground_y + 220,
+                340,
+                460,
+                self.ground_y + 100,
+                width=190,
+                height=150,
+                bottom=self.ground_y,
             )
-        elif section == self.S21_MUSHROOM:
             self.mushroom = MushroomPlatform(
-                self.images["mushroom.png"], 720, self.ground_y + 100
+                self.images["mushroom.png"], 900, self.ground_y + 100
             )
-        elif section in (self.S22_CHASE_START, self.S22_CHASE_CONTINUE):
+        if section in (
+            self.S22_CHASE_START,
+            self.S22_CHASE_MIDDLE,
+            self.S22_CHASE_CONTINUE,
+        ):
             if self.beast is None:
                 self.beast = FlowerBeast(
                     self.images["flower_beast_animation.png"], 170, self.ground_y
@@ -858,68 +379,192 @@ class Stage2(StageBase):
             elif self.beast.state in ("dormant", "dead"):
                 self.beast.state = "chasing"
                 self.beast.frame = 0
+            self._chase_obstacles(section)
+            if section == self.S22_CHASE_MIDDLE:
+                self.hiding_vine = HidingVine(
+                    self.images["bush_compact_stage2.png"],
+                    self.images["bush_hide_bright_8frames_4x2_330x160.png"],
+                    550,
+                    self.ground_y,
+                )
             if section == self.S22_CHASE_CONTINUE:
-                self.vine = HangingVine(
-                    self.images["long_hanging_vines.png"],
-                    380,
+                rock_x = next(
+                    center_x
+                    for obstacle_type, _, center_x in self.obstacle_layouts[section]
+                    if obstacle_type == "rock"
+                )
+                self.mushroom = MushroomPlatform(
+                    self.images["mushroom.png"],
+                    rock_x - 220,
+                    self.ground_y + 80,
+                )
+                self.hiding_vine = HidingVine(
+                    self.images["bush_compact_stage2.png"],
+                    self.images["bush_hide_dark_8frames.png"],
+                    520,
                     self.ground_y,
                 )
-                self.obstacles = self._chase_obstacles(section)
-                self.barrier = VineBarrier(
-                    self.images["vine_barrier_original.png"],
-                    self.images["vine_cut_4x2_640px.png"],
-                    1160,
-                    self.ground_y,
-                )
-        elif section == self.S22_MUSHROOM_GAP:
-            self.beast = None
-            self.mushroom = MushroomPlatform(
-                self.images["mushroom.png"], 430, self.ground_y + 100
-            )
-            self.obstacles = self._gap_side_obstacles()
         elif section == self.S22_FLOWER_GAP:
-            self.beast = None
+            if self.beast is None:
+                self.beast = FlowerBeast(
+                    self.images["flower_beast_animation.png"], 170, self.ground_y
+                )
             self.flower = FlowerPlatform(
                 self.images["flower.png"],
-                690,
-                850,
-                self.ground_y + 220,
+                340,
+                520,
+                self.ground_y + 100,
+                width=190,
+                height=150,
+                bottom=self.ground_y,
             )
             self.obstacles = self._gap_side_obstacles()
+        elif section == self.S22_STONE_BRIDGE:
+            self.beast = None
+            self.bridge = StoneBridge(
+                self.images["stone_bridge.png"],
+                self.GAP_LEFT,
+                self.GAP_RIGHT,
+                self.ground_y,
+                game_framework.SCREEN_WIDTH,
+            )
+            self.barrier = VineBarrier(
+                self.images["vine_barrier_original.png"],
+                self.images["vine_cut_4x2_640px.png"],
+                1164,
+                self.ground_y,
+            )
         if reset_player:
-            start_x = 220 if section == self.S22_CHASE_CONTINUE else 80
+            start_x = player_start_x
+            if start_x is None:
+                start_x = (
+                    220
+                    if section == self.S22_CHASE_MIDDLE
+                    else 80
+                )
             self._reset_player(start_x)
+            self.checkpoint_section = section
+            self.checkpoint_x = start_x
             if self.beast is not None and self.beast.state == "chasing":
-                if section == self.S22_CHASE_CONTINUE and preserve_beast_gap is not None:
+                if preserve_beast_gap is not None:
                     self.beast.x = start_x - preserve_beast_gap
                 else:
-                    self.beast.x = -80 if section == self.S22_CHASE_CONTINUE else 140
-            if section in (self.S22_CHASE_START, self.S22_CHASE_CONTINUE):
+                    self.beast.x = (
+                        -80
+                        if section in (
+                            self.S22_CHASE_MIDDLE,
+                            self.S22_CHASE_CONTINUE,
+                        )
+                        else 140
+                    )
+            if section in (
+                self.S22_CHASE_START,
+                self.S22_CHASE_MIDDLE,
+                self.S22_CHASE_CONTINUE,
+            ):
                 self.beast_chase_grace = 0.0
+
         self.held_keys.clear()
 
     def _background_for(self, section):
-        if section in (self.S21_FLOWER, self.S21_MUSHROOM):
+        if section == self.S21_FLOWER:
             return self.BACKGROUND_S21
-        if section in (self.S22_CHASE_START, self.S22_CHASE_CONTINUE):
+        if section in (
+            self.S22_CHASE_START,
+            self.S22_CHASE_MIDDLE,
+            self.S22_CHASE_CONTINUE,
+        ):
             return self.BACKGROUND_S22
         return self.BACKGROUND_S22_GAP
 
-    def _chase_obstacles(self, section):
-        root = os.path.dirname(__file__)
-        if section == self.S22_CHASE_START:
-            return [
-                ObstaclePlatform(self.images["high_stump.png"], 680, self.ground_y),
-                ObstaclePlatform(self.images["high_rock.png"], 900, self.ground_y),
-            ]
-        return [
-            ObstaclePlatform(self.images["high_rock.png"], 600, self.ground_y),
-            ObstaclePlatform(self.images["high_stump.png"], 820, self.ground_y),
+    def _randomize_obstacle_layouts(self):
+        asset_by_type = {
+            "rock": "high_rock.png",
+            "stump": "high_stump.png",
+            "vine": "long_hanging_vines.png",
+        }
+        default_dimensions = {
+            "rock": (130, 115, 80, 65),
+            "stump": (140, 125, 85, 75),
+        }
+        self.obstacle_layouts[self.S22_CHASE_START] = []
+        self.obstacle_dimensions[self.S22_CHASE_START] = {}
+        self.obstacle_layouts[self.S22_CHASE_MIDDLE] = [
+            (
+                "vine",
+                asset_by_type["vine"],
+                game_framework.SCREEN_WIDTH - 60,
+            ),
+            (
+                "stump",
+                asset_by_type["stump"],
+                random.randint(760, 850),
+            ),
         ]
+        self.obstacle_dimensions[self.S22_CHASE_MIDDLE] = dict(default_dimensions)
+        self.obstacle_layouts[self.S22_CHASE_CONTINUE] = [
+            (
+                "vine",
+                asset_by_type["vine"],
+                random.randint(295, 305),
+            ),
+            (
+                "rock",
+                asset_by_type["rock"],
+                random.randint(930, 960),
+            ),
+        ]
+        self.obstacle_dimensions[self.S22_CHASE_CONTINUE] = {
+            "rock": random.choice(
+                ((250, 220, 220, 220), (270, 240, 230, 240))
+            ),
+        }
+
+    def _chase_obstacles(self, section):
+        for obstacle_type, image_name, center_x in self.obstacle_layouts[section]:
+            if obstacle_type == "vine":
+                if section == self.S22_CHASE_MIDDLE:
+                    vine_size = (180, 290, 180, 205, 58)
+                else:
+                    vine_size = (150, 260, 150, 230, 98)
+                (
+                    width,
+                    height,
+                    collision_width,
+                    draw_y_offset,
+                    collision_bottom_offset,
+                ) = vine_size
+                self.obstacle_vines.append(
+                    HangingVine(
+                        self.images[image_name],
+                        center_x,
+                        self.ground_y,
+                        width=width,
+                        height=height,
+                        collision_width=collision_width,
+                        collision_bottom_offset=collision_bottom_offset,
+                        draw_y_offset=draw_y_offset,
+                    )
+                )
+                continue
+            dimensions = self.obstacle_dimensions[section].get(obstacle_type)
+            if dimensions is None:
+                raise ValueError("Unknown chase obstacle type: %r" % obstacle_type)
+            width, height, collision_width, collision_height = dimensions
+            self.obstacles.append(
+                ObstaclePlatform(
+                    self.images[image_name],
+                    center_x,
+                    self.ground_y,
+                    width=width,
+                    height=height,
+                    collision_width=collision_width,
+                    collision_height=collision_height,
+                )
+            )
 
     def _gap_side_obstacles(self):
         return [
-            ObstaclePlatform(self.images["high_rock.png"], 260, self.ground_y),
             ObstaclePlatform(self.images["high_stump.png"], 1080, self.ground_y),
         ]
 
@@ -969,57 +614,97 @@ class Stage2(StageBase):
         if self._go_previous_section_if_needed():
             return
         self._activate_nearby_platform()
+        if self.hiding_vine is not None and self.hiding_vine.update(dt):
+            self.player_hidden = self.hiding_vine.hidden
+            if not self.player_hidden:
+                self.player.x = self.hiding_vine.x + self.hiding_vine.EMERGE_X_OFFSET
+        if self.player_hidden:
+            if self.beast is not None:
+                self.beast.start_patrolling(self.BEAST_PATROL_BOUNDS)
+                self.beast.update(dt, self.player.x)
+            return
         if self.flower is not None:
             self.flower.update(dt)
         if self.mushroom is not None:
             self.mushroom.update(dt)
         if self.barrier is not None:
             self.barrier.update(dt)
+            if self.barrier.cutting:
+                return
         if self.beast is not None:
+            self.beast.resume_chasing()
             self.beast.update(dt, self.player.x)
+            if (
+                self.section == self.S22_FLOWER_GAP
+                and self.beast.x > self.BEAST_GAP_EDGE_X
+            ):
+                self.beast.x = self.BEAST_GAP_EDGE_X
         if self.beast_chase_grace > 0.0:
             self.beast_chase_grace -= dt
         platforms = self._active_platforms()
+        previous_x = self.player.x
         self._update_player_world(dt, platforms)
         if self.beast is not None and self.beast.state == "dormant" and self.player.x >= 300:
             self.beast.trigger()
         if (
             self.beast is not None
             and self.beast.state == "chasing"
-            and self.section == self.S22_CHASE_CONTINUE
-            and self.player.x >= 500
             and abs(self.beast.x - self.player.x) < 55
         ):
             self.beast.attack()
             self.caught = True
-        if self.vine is not None and self.vine.blocks(self.player):
-            self.player.x = self.vine.x - self.vine.collision_width / 2 - 26
-        if self.barrier is not None and self.barrier.blocks(self.player.x):
-            self.player.x = self.barrier.x - 95
+        for vine in self.obstacle_vines:
+            vine.resolve(self.player, previous_x)
+        if self.barrier is not None:
+            self.barrier.resolve(self.player, previous_x)
         self._advance_section_if_needed()
 
     def _activate_nearby_platform(self):
         if not self.interaction_requested:
             return
         self.interaction_requested = False
+        if (
+            self.hiding_vine is not None
+            and self.player.on_ground
+            and self.hiding_vine.can_interact(self.player.x)
+            and self.hiding_vine.toggle()
+        ):
+            self.player_hidden = True
+            self.player.x = self.hiding_vine.x
+            self.player.y = self.ground_y
+            self.player.ground_y = self.ground_y
+            self.player.velocity_y = 0.0
+            self.player.on_ground = True
+            self.player.state = PlayerState.IDLE
+            self.held_keys.clear()
+            return
         if self.barrier is not None and self.barrier.can_interact(self.player.x):
             self.barrier.start_cut()
+            self.held_keys.clear()
             return
-        target = self.flower if self.flower is not None else self.mushroom
-        if target is None or abs(self.player.x - target.center_x) > 220:
+        targets = [
+            target
+            for target in (self.flower, self.mushroom)
+            if target is not None
+        ]
+        if not targets:
             return
-        if isinstance(target, FlowerPlatform):
-            target.activate()
-        elif (
+        target = min(targets, key=lambda item: abs(self.player.x - item.center_x))
+        if abs(self.player.x - target.center_x) > 220:
+            return
+        if (
             self.player.on_ground
             and target.supports(self.player.x)
             and target.activate()
         ):
             target.bounce()
-            self.player.on_ground = False
-            self.player.ground_y = target.top
-            self.player.velocity_y = 900.0
-            self.player.state = PlayerState.JUMP
+            self._super_jump(target)
+
+    def _super_jump(self, platform):
+        self.player.on_ground = False
+        self.player.ground_y = platform.top
+        self.player.velocity_y = 900.0
+        self.player.state = PlayerState.JUMP
 
     def _active_platforms(self):
         platforms = list(self.obstacles)
@@ -1027,26 +712,25 @@ class Stage2(StageBase):
             platforms.append(self.flower)
         if self.mushroom is not None:
             platforms.append(self.mushroom)
+        if self.bridge is not None:
+            platforms.append(self.bridge)
         return platforms
 
     def _update_player_world(self, dt, platforms):
         previous_y = self.player.y
         gap = self._in_gap(self.player.x)
         support = None
-        if not gap:
-            for platform in platforms:
-                if isinstance(platform, FlowerPlatform) and not platform.opened:
-                    continue
-                if (
-                    platform.supports(self.player.x)
-                    and self.player.y >= platform.top - 1
-                    and (
-                        not self.player.on_ground
-                        or previous_y >= platform.top - 1
-                    )
-                ):
-                    support = platform
-                    break
+        for platform in platforms:
+            if (
+                platform.supports(self.player.x)
+                and self.player.y >= platform.top - 1
+                and (
+                    not self.player.on_ground
+                    or previous_y >= platform.top - 1
+                )
+            ):
+                support = platform
+                break
         if gap and support is None:
             if self.player.on_ground:
                 self.player.on_ground = False
@@ -1061,8 +745,6 @@ class Stage2(StageBase):
                 self.player.on_ground = False
         self.player.update(dt, self.held_keys, min_x=35, max_x=1270)
         for platform in platforms:
-            if isinstance(platform, FlowerPlatform) and not platform.opened:
-                continue
             if (
                 not self.player.on_ground
                 and self.player.velocity_y <= 0
@@ -1108,18 +790,26 @@ class Stage2(StageBase):
             return False
         previous_section = {
             self.S21_FLOWER: None,
-            self.S21_MUSHROOM: self.S21_FLOWER,
-            self.S22_CHASE_START: self.S21_MUSHROOM,
-            self.S22_CHASE_CONTINUE: self.S22_CHASE_START,
-            self.S22_MUSHROOM_GAP: self.S22_CHASE_CONTINUE,
-            self.S22_FLOWER_GAP: self.S22_MUSHROOM_GAP,
+            self.S22_CHASE_START: self.S21_FLOWER,
+            self.S22_CHASE_MIDDLE: self.S22_CHASE_START,
+            self.S22_CHASE_CONTINUE: self.S22_CHASE_MIDDLE,
+            self.S22_FLOWER_GAP: self.S22_CHASE_CONTINUE,
+            self.S22_STONE_BRIDGE: self.S22_FLOWER_GAP,
         }.get(self.section)
         if previous_section is None:
             self.player.x = 35
             return False
         self.section_transitioned = True
-        self._enter_section(previous_section)
-        self._reset_player(1240)
+        preserve_beast_gap = (
+            abs(self.player.x - self.beast.x)
+            if self.beast is not None
+            else None
+        )
+        self._enter_section(
+            previous_section,
+            preserve_beast_gap=preserve_beast_gap,
+            player_start_x=1240,
+        )
         self.held_keys.clear()
         return True
 
@@ -1130,23 +820,30 @@ class Stage2(StageBase):
             return
         self.section_transitioned = True
         next_section = {
-            self.S21_FLOWER: self.S21_MUSHROOM,
-            self.S21_MUSHROOM: self.S22_CHASE_START,
-            self.S22_CHASE_START: self.S22_CHASE_CONTINUE,
-            self.S22_CHASE_CONTINUE: self.S22_MUSHROOM_GAP,
-            self.S22_MUSHROOM_GAP: self.S22_FLOWER_GAP,
+            self.S21_FLOWER: self.S22_CHASE_START,
+            self.S22_CHASE_START: self.S22_CHASE_MIDDLE,
+            self.S22_CHASE_MIDDLE: self.S22_CHASE_CONTINUE,
+            self.S22_CHASE_CONTINUE: self.S22_FLOWER_GAP,
+            self.S22_FLOWER_GAP: self.S22_STONE_BRIDGE,
         }.get(self.section)
         if next_section is None:
             game_framework.change_mode(Stage3())
             return
         preserve_beast_gap = None
-        if self.section == self.S22_CHASE_START and next_section == self.S22_CHASE_CONTINUE:
+        if self.section in (
+            self.S22_CHASE_START,
+            self.S22_CHASE_MIDDLE,
+            self.S22_CHASE_CONTINUE,
+        ):
             if self.beast is not None:
                 preserve_beast_gap = self.player.x - self.beast.x
         self._enter_section(next_section, preserve_beast_gap=preserve_beast_gap)
 
     def _in_gap(self, x):
-        return self.section in (self.S22_MUSHROOM_GAP, self.S22_FLOWER_GAP) and self.GAP_LEFT < x < self.GAP_RIGHT
+        return (
+            self.section in (self.S22_FLOWER_GAP, self.S22_STONE_BRIDGE)
+            and self.GAP_LEFT < x < self.GAP_RIGHT
+        )
 
     def _mark_dead(self):
         self.dead = True
@@ -1163,7 +860,10 @@ class Stage2(StageBase):
         self.caught = False
         self.interaction_requested = False
         self.beast = None
-        self._enter_section(self.S22_CHASE_START)
+        self._enter_section(
+            self.checkpoint_section,
+            player_start_x=self.checkpoint_x,
+        )
 
     def _draw_background(self):
         self.background.draw(
@@ -1188,22 +888,56 @@ class Stage2(StageBase):
                 self.section_name_font.draw(118, 672, debug_text, (0, 0, 0))
         for obstacle in self.obstacles:
             obstacle.draw()
+        if self.bridge is not None:
+            self.bridge.draw()
+        for vine in self.obstacle_vines:
+            vine.draw()
         if self.flower is not None:
             self.flower.draw()
         if self.mushroom is not None:
             self.mushroom.draw()
-        if self.vine is not None:
-            self.vine.draw()
+        if self.hiding_vine is not None:
+            self.hiding_vine.draw()
         if self.barrier is not None:
             self.barrier.draw()
         if self.beast is not None:
             self.beast.draw()
-        if not self.caught and not (self.barrier is not None and self.barrier.cutting):
+            if self.beast.state == "transforming":
+                self.images["ui_flowerBeast.png"].draw(
+                    self.beast.x,
+                    self.beast.y + 220,
+                    86,
+                    86,
+                )
+        if (
+            not self.caught
+            and not self.player_hidden
+            and not (self.barrier is not None and self.barrier.cutting)
+        ):
             self.player.draw()
-        target = self.barrier
-        if target is None:
-            target = self.flower if self.flower is not None else self.mushroom
-        if target is not None and abs(self.player.x - target.center_x) < 220 and not self.dead:
+        target = None
+        if self.hiding_vine is not None and self.hiding_vine.can_interact(self.player.x):
+            target = self.hiding_vine
+        elif self.barrier is not None and self.barrier.can_interact(self.player.x):
+            target = self.barrier
+        else:
+            platforms = [
+                platform
+                for platform in (self.flower, self.mushroom)
+                if platform is not None
+            ]
+            if platforms:
+                nearest = min(
+                    platforms,
+                    key=lambda platform: abs(self.player.x - platform.center_x),
+                )
+                if abs(self.player.x - nearest.center_x) < 220:
+                    target = nearest
+        if (
+            target is not None
+            and abs(self.player.x - target.center_x) < 220
+            and not self.dead
+        ):
             self.e_icon.draw(target.center_x, 350, 42, 42)
         if self.dead:
             left, bottom, right, top = self.RETRY_RECT
@@ -1214,7 +948,164 @@ class Stage2(StageBase):
 
 
 class Stage3(StageBase):
-    pass
+    BACKGROUND_NAME = "stage3.png"
+    BEAST_SHEET_NAME = "stage3_beast_animation_sheet.png"
+    TREE_POSITIONS = (220, 500, 780, 1060)
+    TREE_DRAW_SIZE = (190, 285)
+    BEAST_UI_Y_OFFSET = 560
+    BEAST_UI_SIZE = 80
+    RETRY_PANEL = (380, 240, 900, 480)
+    RETRY_BUTTON = (500, 290, 780, 390)
+    PLAYER_START_X = 90
+
+    def __init__(self):
+        super().__init__()
+        self.background = None
+        self.background_scale = 1.0
+        self.background_left = 0.0
+        self.background_bottom = 0.0
+        self.beast = None
+        self.trees = []
+        self.beast_sheet = None
+        self.ui_stage3_beast = None
+        self.retry_font = None
+        self.dead = False
+        self.retry_requested = False
+
+    def init(self):
+        root = os.path.dirname(__file__)
+        self.background = load_image(os.path.join(root, self.BACKGROUND_NAME))
+        self.beast_sheet = load_image(os.path.join(root, self.BEAST_SHEET_NAME))
+        self.ui_stage3_beast = load_image(os.path.join(root, "ui_stage3Beast.png"))
+        tree_images = [
+            load_image(os.path.join(root, "tree1.png")),
+            load_image(os.path.join(root, "tree2.png")),
+        ]
+        self.retry_font = load_font("C:/Windows/Fonts/arial.ttf", 32)
+        self.background_scale = min(
+            game_framework.SCREEN_WIDTH / self.background.w,
+            game_framework.SCREEN_HEIGHT / self.background.h,
+        )
+        self.background_left = (
+            game_framework.SCREEN_WIDTH - self.background.w * self.background_scale
+        ) / 2
+        self.background_bottom = (
+            game_framework.SCREEN_HEIGHT - self.background.h * self.background_scale
+        ) / 2
+
+        self.ground_y = 105
+        self._reset_player()
+        self.beast = Stage3Beast(
+            self.beast_sheet,
+            game_framework.SCREEN_WIDTH / 2,
+            self.ground_y,
+        )
+        width, height = self.TREE_DRAW_SIZE
+        self.trees = [
+            Stage3Tree(
+                tree_images[index % len(tree_images)],
+                x,
+                self.ground_y,
+                width,
+                height,
+            )
+            for index, x in enumerate(self.TREE_POSITIONS)
+        ]
+
+    def handle_events(self, events):
+        if self.dead:
+            for event in events:
+                if event.type == SDL_KEYDOWN:
+                    if event.key == SDLK_ESCAPE:
+                        game_framework.quit()
+                    elif event.key == SDLK_r:
+                        self.retry_requested = True
+                elif (
+                    event.type == SDL_MOUSEBUTTONDOWN
+                    and event.button == 1
+                    and self._retry_button_contains(
+                        event.x,
+                        game_framework.SCREEN_HEIGHT - event.y,
+                    )
+                ):
+                    self.retry_requested = True
+            return
+        if self.beast is not None and self.beast.eating:
+            for event in events:
+                if event.type == SDL_KEYDOWN and event.key == SDLK_ESCAPE:
+                    game_framework.quit()
+            return
+        super().handle_events(events)
+        self.player.consume_interaction()
+
+    def update(self):
+        if self.dead:
+            if self.retry_requested:
+                self._retry()
+            return
+
+        dt = 1.0 / 60.0
+        if not self.beast.eating:
+            self.player.update(dt, self.held_keys, min_x=35, max_x=1245)
+        player_occluded = any(
+            tree.occludes_player(self.player.x) for tree in self.trees
+        )
+        self.beast.update(dt, self.player.x, player_occluded)
+        if self.beast.finished:
+            self.dead = True
+            self.retry_requested = False
+            self.held_keys.clear()
+
+    def _reset_player(self):
+        self.player = Player(
+            self.PLAYER_START_X,
+            self.ground_y,
+            sheet_name="character_dark_matched_8x5_200px.png",
+        )
+
+    def _retry_button_contains(self, x, y):
+        left, bottom, right, top = self.RETRY_BUTTON
+        return left <= x <= right and bottom <= y <= top
+
+    def _retry(self):
+        self.dead = False
+        self.retry_requested = False
+        self.held_keys.clear()
+        self._reset_player()
+        self.beast.reset()
+
+    def draw(self):
+        self.background.draw(
+            self.background_left + self.background.w * self.background_scale / 2,
+            self.background_bottom + self.background.h * self.background_scale / 2,
+            self.background.w * self.background_scale,
+            self.background.h * self.background_scale,
+        )
+        self.beast.draw()
+        if not self.beast.eating and not self.dead:
+            self.player.draw()
+        for tree in self.trees:
+            tree.draw()
+        if self.beast.turning:
+            self.ui_stage3_beast.draw(
+                self.beast.x,
+                self.ground_y + self.BEAST_UI_Y_OFFSET,
+                self.BEAST_UI_SIZE,
+                self.BEAST_UI_SIZE,
+            )
+        if self.dead:
+            self._draw_retry()
+
+    def _draw_retry(self):
+        draw_rectangle(0, 0, 1280, 720, 0, 0, 0, 155, True)
+        left, bottom, right, top = self.RETRY_PANEL
+        draw_rectangle(left, bottom, right, top, 20, 20, 20, 240, True)
+        draw_rectangle(left, bottom, right, top, 255, 255, 255, 255, False)
+        self.retry_font.draw(570, 405, "CAUGHT", (255, 255, 255))
+        left, bottom, right, top = self.RETRY_BUTTON
+        draw_rectangle(left, bottom, right, top, 180, 50, 50, 255, True)
+        draw_rectangle(left, bottom, right, top, 255, 255, 255, 255, False)
+        self.retry_font.draw(577, 315, "RETRY", (255, 255, 255))
 
 
 class Stage4(StageBase):

@@ -54,12 +54,16 @@ class Title:
     def handle_events(self, events):
         for event in events:
             if event.type == SDL_MOUSEBUTTONDOWN and self.state == self.MENU:
-                if self._inside_button(event.x, event.y, self.start, 950, 410):
-                    self.state = self.APPEARANCE
-                    self.intro_time = 0.0
-                    self.overlay_index = 0
-                    self.overlay_time = 0.0
-                    self.player = Player(self.APPEARANCE_X, self.GROUND_Y)
+                if self._inside_button(
+                    event.x,
+                    event.y,
+                    self.start,
+                    950,
+                    410,
+                    width_scale=1.35,
+                    height_scale=1.5,
+                ):
+                    self._start_appearance()
                 elif self._inside_button(event.x, event.y, self.exit, 950, 230):
                     game_framework.quit()
             elif event.type == SDL_KEYDOWN:
@@ -120,6 +124,15 @@ class Title:
             self.player.frame = 0
             self.player.frame_time = 0.0
 
+    def _start_appearance(self):
+        self.state = self.APPEARANCE
+        self.player = Player(self.APPEARANCE_X, self.GROUND_Y)
+        self.held_keys.clear()
+        self.overlay_index = 0
+        self.overlay_time = 0.0
+        self.intro_time = 0.0
+        self.transitioned = False
+
     def _draw_background(self):
         if self.background is None:
             draw_rectangle(0, 0, self.WIDTH, self.HEIGHT)
@@ -160,7 +173,15 @@ class Title:
         return frames if len(frames) == 16 else []
 
     @staticmethod
-    def _inside_button(x, y, image, center_x, center_y):
-        width = image.w * 0.94
-        height = image.h * 0.86
+    def _inside_button(
+        x,
+        y,
+        image,
+        center_x,
+        center_y,
+        width_scale=0.94,
+        height_scale=0.86,
+    ):
+        width = image.w * width_scale
+        height = image.h * height_scale
         return center_x - width / 2 <= x <= center_x + width / 2 and center_y - height / 2 <= y <= center_y + height / 2
